@@ -90,8 +90,33 @@ dialog.cinema::backdrop{background:#000}
 .cinema.follow>button:after{filter:blur(var(--softness,0px))}
 .cinema.follow>button:before{content:'';position:absolute;top:0;left:0;border-radius:50%;background:white;opacity:var(--trail-alpha,0);filter:blur(4px);transform:translate3d(calc(var(--cx) + var(--trail-x)),calc(var(--cy) + var(--trail-y)),0) translate(-50%,-50%)}
 .cinema.follow.rest>button:before{opacity:0}
+.waiting :is(header,main,footer){visibility:hidden}
+#entry{position:fixed;inset:0;z-index:5;pointer-events:none;--diam:clamp(44px,6.6vh,72px)}
+#enter,#silent{position:absolute;left:50%;transform:translate(-50%,-50%);white-space:nowrap;letter-spacing:-.02em}
+#enter{top:50%;width:180px;height:calc(var(--diam) + 56px);padding:0;display:grid;place-items:center;opacity:1}
+.orb{position:relative;width:var(--diam);height:var(--diam);border-radius:50%;background:#faf9f6;animation:dropIn .88s both;transition:scale .45s}
+.orb:before,.orb:after{content:'';position:absolute;inset:-1px;border-radius:50%;border:1px solid #fff9;opacity:0;animation:ripple 3.2s .75s infinite ease-out}
+.orb:after{animation-delay:1.05s}
+@keyframes dropIn{
+ 0%{transform:translateY(-46vh) scale(.71)}
+ 15%{transform:translateY(-44vh) scale(.75);animation-timing-function:cubic-bezier(.49,0,.8,.55)}
+ 69%{transform:translateY(4px) scale(.91,1.12)}
+ 77%{transform:translateY(6px) scale(1.13,.91)}
+ 91%{transform:translateY(-3px) scale(.99,1.02)}
+ 100%{transform:none}
+}
+@keyframes ripple{0%{opacity:0;transform:scale(1)}9%{opacity:.52}74%,100%{transform:scale(2.55);opacity:0}}
+.hint{position:absolute;top:calc(50% + var(--diam)*.5 + 32px);font-size:15px;animation:appear .6s .75s backwards}
+#silent{top:92%;font-size:13px;color:#acacac;animation:appear .65s 1s backwards}
+@keyframes appear{from{opacity:0;translate:0 6px}}
+@media(hover:hover){#enter:hover .orb{scale:1.11}#silent:hover{color:white;opacity:1}}
+@media(prefers-reduced-motion:reduce){.orb,.orb:before,.orb:after,.hint,#silent{animation:none}}
 </style>
-<body class="intro"><canvas id="film"></canvas><canvas id="balls"></canvas>
+<body class="intro waiting">
+<div id="entry">
+<button id="enter"><span class="orb"></span><span class="hint" data-ru="Войти со звуком">Enter with sound</span></button>
+<button id="silent" data-ru="Без звука">Enter muted</button>
+</div><canvas id="film"></canvas><canvas id="balls"></canvas>
 <header><div><strong><i class="art" style="width:7.6em">Hanna Trusevich<img src="hanna.png" alt=""></i></strong><small><i class="art" style="width:15.2375em">Motion Designer | AI Video Artist<img src="profession.png" alt=""></i></small></div><nav><button id="music" aria-pressed="false"><i aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></i><span>Sound off</span></button><button id="process" data-ru="Процесс">Process</button><a data-page href="about.html" class="cv-link"><span data-ru="Резюме">View CV</span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 14 14 2M3 2h11v11"/></svg></a><span class="langs"><a data-lang="en">EN</a> / <a data-lang="ru">RU</a></span></nav></header>
 <main><button onclick="show(1)"><i data-ru="Шоурил 01"><i class="art" style="width:5.7625em">Showreel 01<img src="one.png" alt=""></i></i><span><i class="art" style="width:11.1125em">Performance Marketing<img src="marketing.png" alt=""></i></span></button><button onclick="show(2)"><i data-ru="Шоурил 02"><i class="art" style="width:6.025em">Showreel 02<img src="two.png" alt=""></i></i><span data-ru="Авторские проекты"><i class="art" style="width:8.1625em">Personal Projects<img src="personal.png" alt=""></i></span></button></main>
 <footer><a href="https://behance.net/hanna_trusevich">Behance <svg aria-hidden="true" width=".78em" height=".78em" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 14 14 2M3 2h11v11"/></svg></a><a href="https://drive.google.com/drive/folders/18tmWDjrCOPwz20vTZkH3xzDyIvA9kKaH" target="_blank" rel="noopener noreferrer">Google Drive <svg aria-hidden="true" width=".78em" height=".78em" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 14 14 2M3 2h11v11"/></svg></a><button data-fx="wave" id="email" aria-live="polite"><i data-ru="Почта">Email</i> <svg width="13" height="14" viewBox="0 0 14 15" fill="none" stroke="currentColor" aria-hidden="true"><rect x="5" y="5" width="8" height="9" rx="1"/><path d="M9 3V1H1v9h2"/></svg></button><a href="https://t.me/en_hitro">Telegram <svg aria-hidden="true" width=".78em" height=".78em" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 14 14 2M3 2h11v11"/></svg></a><a href="https://linkedin.com/in/anna-trusevich-700834241">LinkedIn <svg aria-hidden="true" width=".78em" height=".78em" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 14 14 2M3 2h11v11"/></svg></a></footer>
@@ -102,6 +127,13 @@ const d=document.querySelector('dialog'),s=document.querySelector('section')
 let side=0,start=0
 copyEmail(document.querySelector('#email'))
 const music=(()=>{
+ function fetchTrack(){
+  return fetch('opal.mp3').then(response=>{
+   if(!response.ok)throw Error('Music unavailable')
+   return response.arrayBuffer()
+  })
+ }
+ let audioBytes=fetchTrack().catch(()=>null)
  const button=document.querySelector('#music')
  let context,gain,source,buffer,enabled=true,suspended=false,loading
  function refresh(){
@@ -135,7 +167,7 @@ const music=(()=>{
  }
  if(context.state!=='running')context.resume().catch(refresh)
  if(loading){sync();return}
- loading=fetch('opal.mp3').then(response=>response.arrayBuffer()).then(bytes=>context.decodeAudioData(bytes))
+ loading=audioBytes.then(bytes=>bytes||fetchTrack()).then(bytes=>context.decodeAudioData(bytes.slice(0)))
  loading.then(decoded=>{
  buffer=decoded
  const n=buffer.length
@@ -153,6 +185,7 @@ const music=(()=>{
  else sync()
  }
  function unlock(e){
+ if(document.body.classList.contains('waiting'))return
  if(!enabled||button.contains(e.target)||context?.state==='running')return
  startMusic()
  }
@@ -160,8 +193,7 @@ const music=(()=>{
  document.addEventListener('keydown',unlock,true)
  document.addEventListener('visibilitychange',sync)
  refresh()
- startMusic()
- return {pause(){suspended=true;sync()},resume(){suspended=false;sync()}}
+ return {enter(on){enabled=on;if(on)startMusic();else refresh()},pause(){suspended=true;sync()},resume(){suspended=false;sync()}}
 })()
 // Safari can place a fullscreen document above its modal dialog.
 const inlineCinema=navigator.vendor==='Apple Computer, Inc.'
@@ -331,6 +363,7 @@ d.onclose=()=>{cinema.reset();music.resume()
  if(v){v.onerror=v.onwaiting=v.onplaying=null;v.pause();if(v.readyState)v.currentTime=0}
  s.innerHTML='';side=0;start=-Infinity
 }
+
 
 function createLight(){
  const c=document.createElement('canvas')
@@ -511,11 +544,18 @@ spectrum.width=spectrum.height=128
  ;['#54ffdc','#65dbff','#ac83ff','#ff8bd2','#ffdaa3'].forEach((c,i)=>gradient.addColorStop(i/4,c))
  g.fillStyle=gradient;g.beginPath();g.arc(64,64,63,0,Math.PI*2);g.fill()
 }
-function burst(){
+function burst(center=false){
  mode='free';age=0;impact=1;idle=0
  let count=Math.floor(W*H*.132/(Math.PI*S*S))
  for(let i=0;i<count;i++){
  const j=Math.floor(random()*6),r=S*(.57+j*.133),u=random()*2-1
+ if(center){
+ const angle=i*2.39996323, power=.18+.82*Math.sqrt(random())
+ const radius=R*Math.sqrt(random())
+ parts.push({x:W/2+cos(angle)*radius,y:H/2+sin(angle)*radius,r,j,
+ vx:cos(angle)*power*W*.92,vy:(sin(angle)*power*1.52-.38)*H,delay:random()*.095,next:-1})
+ continue
+ }
  const speed=F*(.22+random()**1.7*1.94)
  parts.push({x:W*.5+u*R,y:F-R-random()*R*1.5,r,j,vx:u*W*(.18+.86*random()),vy:-speed,delay:random()*.2,next:-1})
  }}
@@ -681,9 +721,25 @@ function merge(){
  ctx.drawImage(layer,left,top,dx,dy,left/ratio,top/ratio,dx/ratio,dy/ratio)
  if(lift===1)replay()
 }
+let waiting=true,opening=true
+function initEntry(){
+ const gate=document.querySelector('#entry')
+ function enter(on){
+  if(!waiting)return
+  waiting=false
+  music.enter(on)
+  gate.remove()
+  last=performance.now();lastMove=-1e4;vx=vy=0
+  burst(true)
+  setTimeout(()=>document.body.classList.remove('waiting','intro'),240)
+ }
+ gate.querySelector('#enter').onclick=()=>enter(true)
+ gate.querySelector('#silent').onclick=()=>enter(false)
+}
+
 function frame(ms){
  requestAnimationFrame(frame)
- if(d.open){last=ms;return}
+ if(waiting||d.open){last=ms;return}
  const dt=min(.04,(ms-last)/1000);last=ms;age+=dt;idle+=dt
  ctx.clearRect(0,0,W,H)
  paintFilm(ms)
@@ -710,11 +766,20 @@ function frame(ms){
  for(let b of parts)b.delay-=dt
  const steps=Math.ceil(dt*100)
  for(let i=0;i<steps;i++)simulate(dt/steps)
- for(let b of parts)if(b.delay<=0)ctx.drawImage(sprites[b.j],b.x-b.r,b.y-b.r,2*b.r,2*b.r)
+ for(let b of parts)if(b.delay<=0){
+ if(opening){
+ const topFade=smooth((b.y/H-.20)/.11)
+ const reelFade=smooth((Math.abs(b.y/H-.51)-.04)/.085)
+ ctx.globalAlpha=.12+.88*topFade*reelFade
+ }
+ ctx.drawImage(sprites[b.j],b.x-b.r,b.y-b.r,2*b.r,2*b.r)
+ }
+ ctx.globalAlpha=1
+ if(age>1.8)opening=false
  if(idle>7&&!down&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
  gather()
  }
  }else merge()
 }
-makeSprites();resize();onresize=resize;requestAnimationFrame(frame)
+makeSprites();resize();onresize=resize;initEntry();requestAnimationFrame(frame)
 </script></body></html>
