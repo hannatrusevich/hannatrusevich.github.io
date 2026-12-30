@@ -527,10 +527,14 @@ function makeSprites(){
  }}
 function replay(){parts=[];mode='fall';age=0;history=[];idle=0;down=false;impact=0}
 addEventListener('keydown',e=>{if(e.code==='KeyM'&&mode==='free'&&!d.open&&!e.metaKey&&!e.ctrlKey)gather();if(e.key==='r'&&!d.open&&!e.metaKey&&!e.ctrlKey)replay()})
+let compact=false,apex=0,rest=0
 function resize(){
  W=innerWidth;H=innerHeight;F=document.querySelector('footer').getBoundingClientRect().top-2
  let scale=min(2,devicePixelRatio);board.width=W*scale;board.height=H*scale;ctx.setTransform(scale,0,0,scale,0,0)
  S=clamp(Math.sqrt(W*F)/112,4,13);R=clamp(H*.029,14.5,34)
+ compact=W<=850
+ const nav=document.querySelector('header nav').getBoundingClientRect()
+ apex=compact ? nav.top+nav.height/2 : H*.115
  cols=Math.ceil(W/(S*2.6))+2;bins=new Int32Array(cols*(Math.ceil(H/(S*2.6))+4))
  film.width=board.width;film.height=board.height
  for(let el of [film,board]){el.style.width=W+'px';el.style.height=H+'px'}
@@ -545,7 +549,7 @@ spectrum.width=spectrum.height=128
  g.fillStyle=gradient;g.beginPath();g.arc(64,64,63,0,Math.PI*2);g.fill()
 }
 function burst(center=false){
- mode='free';age=0;impact=1;idle=0
+ rest=0;mode='free';age=0;impact=1;idle=0
  let count=Math.floor(W*H*.132/(Math.PI*S*S))
  for(let i=0;i<count;i++){
  const j=Math.floor(random()*6),r=S*(.57+j*.133),u=random()*2-1
@@ -562,7 +566,7 @@ function burst(center=false){
 function move(e){if(d.open)return;
  let tm=performance.now(),dt=max(10,tm-lastMove)
  vx=clamp((e.clientX-px)*1000/dt,-1800,1800);vy=clamp((e.clientY-py)*1000/dt,-1800,1800)
- px=e.clientX;py=e.clientY;lastMove=tm;idle=0
+ px=e.clientX;py=e.clientY;lastMove=tm;idle=0;rest=0
 
 }
 addEventListener('pointermove',move)
@@ -681,7 +685,7 @@ function merge(){
  const w=layer.width,h=layer.height
  let top=h,bottom=0,left=w,right=0
  const circles=[]
- const lift=smooth((age-1.42/mergeSpeed)/.76),cy=F-R*2.35+(H*.115-F+R*2.35)*lift
+ const lift=smooth((age-1.42/mergeSpeed)/.76),cy=F-R*2.35+(apex-F+R*2.35)*lift
  for(const b of parts){
  const q=b.group,k=smooth((phase-q.lag-b.wait)/.61)
  const m=smooth((phase-.09-q.lag-Math.abs(q.x/W-.5)*.36)/.88)
@@ -744,7 +748,7 @@ function frame(ms){
  ctx.clearRect(0,0,W,H)
  paintFilm(ms)
  if(mode==='fall'){
- let v=clamp((age-.24)/.78,0,1),y=H*.115+(F-R-H*.115)*v*v
+ let v=clamp((age-.24)/.78,0,1),y=apex+(F-R-apex)*v*v
  const rx=R*(1-.09*v),ry=R*(1+.1*v)
  // Integrate the moving silhouette over a short shutter interval.
  const streak=R*2.35*v
@@ -764,12 +768,29 @@ function frame(ms){
  if(v===1){document.body.classList.remove('intro');burst()}
  }else if(mode==='free'){
  for(let b of parts)b.delay-=dt
- const steps=Math.ceil(dt*100)
- for(let i=0;i<steps;i++)simulate(dt/steps)
+ if(compact){
+ // Gradually settle the pile only once the last airborne balls have landed.
+ if(rest<1){
+  const quiet=!down&&idle>1.25&&parts.every(b=>b.y>F*.72&&Math.abs(b.vy)<H*.33)
+  rest=quiet?min(1,rest+dt/.72):0
+  const motion=1-smooth(rest)
+  if(rest>0)for(const b of parts){b.prevX=b.x;b.prevY=b.y}
+  const steps=Math.ceil(dt*120)
+  for(let i=0;i<steps;i++)simulate(dt/steps)
+  if(rest>0)for(const b of parts){
+   b.x=b.prevX+(b.x-b.prevX)*motion
+   b.y=b.prevY+(b.y-b.prevY)*motion
+   b.vx*=motion;b.vy*=motion
+  }
+ }
+ }else{
+  const steps=Math.ceil(dt*100)
+  for(let i=0;i<steps;i++)simulate(dt/steps)
+ }
  for(let b of parts)if(b.delay<=0){
  if(opening){
  const topFade=smooth((b.y/H-.20)/.11)
- const reelFade=smooth((Math.abs(b.y/H-.51)-.04)/.085)
+ const reelFade=compact?1:smooth((Math.abs(b.y/H-.51)-.04)/.085)
  ctx.globalAlpha=.12+.88*topFade*reelFade
  }
  ctx.drawImage(sprites[b.j],b.x-b.r,b.y-b.r,2*b.r,2*b.r)
