@@ -39,6 +39,11 @@ header,main,footer{transition:opacity .6s}body.intro :is(header,main,footer){opa
 header{align-items:flex-end}
 footer{border:0}
 main{top:50%}
+@media(max-width:850px){
+ /* Offset the transparent left bearings of the two lettering images. */
+ header strong .art{left:-.125em}
+ header small .art{left:-.14167em}
+}
 @media(min-width:851px){
  header{top:4%}
  header>div{display:flex;align-items:baseline;gap:2.2vw}
