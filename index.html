@@ -67,8 +67,8 @@ dialog.cinema{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-h
 dialog.cinema::backdrop{background:#000}
 .cinema section,.cinema video{width:100%;height:100%;max-height:none;object-fit:contain}
 .cinema h2{display:none}
-.cinema .playstate{position:absolute;left:20px;bottom:94px;display:flex;align-items:center;gap:12px;z-index:3;pointer-events:none}
-.cinema .playstate button,.cinema [role=status]:not(:empty){border-radius:24px;padding:9px 16px;background:#111b;color:white;font-size:13px}
+.cinema .playstate{position:absolute;left:20px;right:20px;flex-wrap:wrap;bottom:94px;display:flex;align-items:center;gap:12px;z-index:3;pointer-events:none}
+.cinema .playstate a,.cinema .playstate button,.cinema [role=status]:not(:empty){border-radius:24px;padding:9px 16px;background:#111b;color:white;font-size:13px}
 .cinema .playstate button{pointer-events:auto}
 .cinema .playstate [hidden],.cinema [role=status]:empty{display:none}
 .cinema>button{position:absolute;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));z-index:2;width:50px;height:50px;float:none;border:0;padding:0;font-size:0;opacity:1}
@@ -213,11 +213,14 @@ const cinema=(()=>{
  d.classList.add('cinema');d.setAttribute('aria-label',title)
  close.setAttribute('aria-label',tr('Close video','Закрыть видео'))
  track()
+ }
+ async function fullscreen(){
  if(!document.fullscreenElement&&document.fullscreenEnabled&&document.documentElement.requestFullscreen){
- document.documentElement.requestFullscreen().then(()=>{
+ try{
+ await document.documentElement.requestFullscreen()
  if(active)ours=true
  else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
- }).catch(()=>{})
+ }catch{} // The dialog already covers the viewport.
  }
  }
  function reset(){
@@ -228,7 +231,7 @@ const cinema=(()=>{
  if(ours&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})
  ours=false
  }
- return {open,reset}
+ return {open,fullscreen,reset}
 })()
 const steps=ru?[
  ['Задача','Определяю, для кого ролик, где его увидят и что зрителю важно запомнить.'],
@@ -265,13 +268,16 @@ function show(number){
  const v=isMarketing?marketingVideo:document.createElement('video')
  v.controls=true;v.playsInline=true
  const bar=s.querySelector('.playstate'),msg=bar.querySelector('span'),retry=bar.querySelector('.retry'),quality=bar.querySelector('.quality')
+ const direct=document.createElement('a')
+ direct.hidden=true;direct.textContent=tr('Open video directly','Открыть видео отдельно')
+ direct.target='_blank';direct.rel='noopener';bar.append(direct)
  s.insertBefore(v,bar);v.setAttribute('controlslist','nofullscreen');music.pause();cinema.open(title);d.showModal()
  let small=isMarketing&&mobileVideo(),manual=false,version=0
  function fail(){
   clearTimeout(playerTimer)
   if(isMarketing&&!small&&!manual){small=true;load(v.currentTime);return}
   msg.textContent=tr('Video could not start','Видео не запустилось')
-  retry.hidden=false;retry.textContent=tr('Retry','Повторить')
+  direct.hidden=false;retry.hidden=false;retry.textContent=tr('Retry','Повторить')
  }
  function waiting(){
   clearTimeout(playerTimer)
@@ -280,32 +286,34 @@ function show(number){
    if(!v.isConnected||v.readyState>=3)return
    if(isMarketing&&!small&&!manual){small=true;load(v.currentTime);return}
    msg.textContent=tr('Still loading…','Видео ещё загружается…')
-   retry.hidden=false;retry.textContent=tr('Retry','Повторить')
+   direct.hidden=false;retry.hidden=false;retry.textContent=tr('Retry','Повторить')
   },isMarketing&&!small&&!manual?4300:9000)
  }
  function load(time=0,reload=false){
   const token=++version
   const url=isMarketing?marketingPath(small):sourcePath+'personal-v2.mp4'
+  direct.href=url
   if(v.getAttribute('src')!==url)v.src=url
   else if(reload||v.error)v.load()
   quality.hidden=!isMarketing
   quality.textContent=small?tr('Watch in 1080p','Смотреть в 1080p'):tr('Switch to 720p','Перейти на 720p')
-  retry.hidden=true
+  direct.hidden=true;retry.hidden=true
   if(time)v.currentTime=time
   waiting()
   v.play().catch(e=>{
-   if(token!==version||!v.isConnected||e.name==='AbortError')return
-   if(e.name!=='NotAllowedError'){fail();return}
+   if(token!==version||!v.isConnected||!d.open)return
+   if(e.name!=='NotAllowedError'&&e.name!=='AbortError'){fail();return}
    clearTimeout(playerTimer);msg.textContent=''
-   retry.hidden=false;retry.textContent=tr('Play','Смотреть')
+   direct.hidden=false;retry.hidden=false;retry.textContent=tr('Play','Смотреть')
   })
  }
  retry.onclick=()=>load(v.currentTime,!!v.error||v.readyState<2)
  quality.onclick=()=>{manual=true;small=!small;load(v.currentTime)}
- v.onplaying=()=>{clearTimeout(playerTimer);msg.textContent='';retry.hidden=true}
+ v.onplaying=()=>{clearTimeout(playerTimer);msg.textContent='';direct.hidden=true;retry.hidden=true}
  v.onwaiting=waiting
  v.onerror=fail
  load()
+ cinema.fullscreen()
 }
 d.onclose=()=>{cinema.reset();music.resume()
  clearTimeout(playerTimer)
