@@ -530,13 +530,17 @@ addEventListener('keydown',e=>{if(e.code==='KeyM'&&mode==='free'&&!d.open&&!e.me
 let compact=false,apex=0,rest=0
 function resize(){
  W=innerWidth;H=innerHeight;F=document.querySelector('footer').getBoundingClientRect().top-2
- let scale=min(2,devicePixelRatio);board.width=W*scale;board.height=H*scale;ctx.setTransform(scale,0,0,scale,0,0)
+ const scale=min(2,devicePixelRatio)
+ const density=W<=850?min(3,devicePixelRatio):scale
+ board.width=Math.round(W*density);board.height=Math.round(H*density)
+ ctx.setTransform(density,0,0,density,0,0)
+ ctx.fillStyle='#faf9f6'
  S=clamp(Math.sqrt(W*F)/112,4,13);R=clamp(H*.029,14.5,34)
  compact=W<=850
  const nav=document.querySelector('header nav').getBoundingClientRect()
- apex=compact ? nav.top+nav.height/2 : H*.115
+ apex=compact ? nav.bottom+R+20 : H*.115
  cols=Math.ceil(W/(S*2.6))+2;bins=new Int32Array(cols*(Math.ceil(H/(S*2.6))+4))
- film.width=board.width;film.height=board.height
+ film.width=Math.round(W*scale);film.height=Math.round(H*scale)
  for(let el of [film,board]){el.style.width=W+'px';el.style.height=H+'px'}
  glow.setTransform(scale,0,0,scale,0,0);glow.globalCompositeOperation='lighter';glow.lineCap='butt'
  replay()
@@ -667,7 +671,7 @@ function originalLight(ms){
 let groups,layer,field,pixels,liquid,ratio
 function gather(){
  mode='merge';age=0
- ratio=min(1.5,board.width/W)
+ ratio=min(compact?2:1.5,board.width/W)
  layer=document.createElement('canvas');layer.width=Math.ceil(W*ratio);layer.height=Math.ceil(H*ratio)
  liquid=layer.getContext('2d');pixels=liquid.createImageData(layer.width,layer.height)
  field=new Float32Array(layer.width*layer.height)
@@ -699,6 +703,12 @@ function merge(){
  left=min(left,Math.floor((x-pad)*ratio));right=max(right,Math.ceil((x+pad)*ratio))
  top=min(top,Math.floor((y-pad)*ratio));bottom=max(bottom,Math.ceil((y+pad)*ratio))
  circles.push([x*ratio,y*ratio,r*ratio])
+ }
+ if(compact&&circles.length===1){
+  const [x,y,r]=circles[0]
+  ctx.beginPath();ctx.arc(x/ratio,y/ratio,r/ratio,0,Math.PI*2);ctx.fill()
+  if(lift===1)replay()
+  return
  }
  left=max(0,left);right=min(w,right);top=max(0,top);bottom=min(h,bottom)
  const blend=S*ratio*(.035+(.51+1.68*smooth((phase-.43)/.48))*smooth(phase/.42)*(1-smooth((phase-1.08)/.37)))
@@ -745,6 +755,11 @@ function frame(ms){
  requestAnimationFrame(frame)
  if(waiting||d.open){last=ms;return}
  const dt=min(.04,(ms-last)/1000);last=ms;age+=dt;idle+=dt
+ if(compact&&mode==='free'&&rest===1&&!down){
+  paintFilm(ms)
+  if(idle>7&&!matchMedia('(prefers-reduced-motion: reduce)').matches)gather()
+  return
+ }
  ctx.clearRect(0,0,W,H)
  paintFilm(ms)
  if(mode==='fall'){
@@ -762,7 +777,9 @@ function frame(ms){
  for(let i=0;i<16;i++){
  const u=(i+.5)/16
  ctx.globalAlpha=2*(1-u)/16
- ctx.drawImage(sprites[0],W/2-rx,y-ry-streak*.24*u,2*rx,2*ry)
+ if(compact){
+  ctx.beginPath();ctx.ellipse(W/2,y-streak*.24*u,rx,ry,0,0,Math.PI*2);ctx.fill()
+ }else ctx.drawImage(sprites[0],W/2-rx,y-ry-streak*.24*u,2*rx,2*ry)
  }
  ctx.restore()
  if(v===1){document.body.classList.remove('intro');burst()}
@@ -793,7 +810,9 @@ function frame(ms){
  const reelFade=compact?1:smooth((Math.abs(b.y/H-.51)-.04)/.085)
  ctx.globalAlpha=.12+.88*topFade*reelFade
  }
- ctx.drawImage(sprites[b.j],b.x-b.r,b.y-b.r,2*b.r,2*b.r)
+ if(compact){
+  ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill()
+ }else ctx.drawImage(sprites[b.j],b.x-b.r,b.y-b.r,2*b.r,2*b.r)
  }
  ctx.globalAlpha=1
  if(age>1.8)opening=false
